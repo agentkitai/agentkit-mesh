@@ -1,6 +1,16 @@
-# agentkit-mesh
+<p align="center">
+  <h1 align="center">🕸️ agentkit-mesh</h1>
+  <p align="center">
+    <strong>Agent-to-agent discovery and delegation via MCP</strong>
+  </p>
+  <p align="center">
+    <a href="https://www.npmjs.com/package/agentkit-mesh"><img src="https://img.shields.io/npm/v/agentkit-mesh?label=npm" alt="npm version"></a>
+    <a href="https://opensource.org/licenses/ISC"><img src="https://img.shields.io/badge/license-ISC-blue.svg" alt="License: ISC"></a>
+    <a href="https://github.com/agentkitai/agentkit-mesh/actions"><img src="https://img.shields.io/github/actions/workflow/status/agentkitai/agentkit-mesh/ci.yml?branch=main" alt="CI"></a>
+  </p>
+</p>
 
-Agent-to-agent discovery and delegation via [MCP](https://modelcontextprotocol.io) (Model Context Protocol).
+---
 
 Agents register their capabilities, discover each other by semantic search, and delegate tasks — all through standard MCP tools.
 
@@ -130,7 +140,7 @@ See [examples/](examples/) for a runnable demo.
 
 ## Optional: Lore Integration
 
-For semantic search beyond keyword matching, connect to a [Lore](https://github.com/openclaw/lore) server:
+For semantic search beyond keyword matching, connect to a [Lore](https://github.com/agentkitai/lore) server:
 
 ```typescript
 import { LoreDiscoveryEngine } from 'agentkit-mesh';
@@ -148,6 +158,9 @@ import { AgentRegistry, DiscoveryEngine, DelegationClient, createServer } from '
 
 All classes are exported for direct use without the MCP server layer.
 
+## 🤝 Contributing
+
+Contributions are welcome! Fork the repo, make your changes, and open a pull request. For major changes, open an issue first to discuss what you'd like to change.
 
 ## 🧰 AgentKit Ecosystem
 
@@ -164,4 +177,4 @@ All classes are exported for direct use without the MCP server layer.
 
 ## License
 
-ISC
+[ISC](LICENSE) © [Amit Paz](https://github.com/amitpaz)
