@@ -12,7 +12,7 @@
 
 ---
 
-Agents register their capabilities, discover each other by semantic search, and delegate tasks — all through standard MCP tools.
+Agents register their capabilities, discover each other by keyword / token-overlap matching, and delegate tasks. Registration and discovery are exposed as standard MCP tools; delegation is performed over HTTP (`POST /task`) to each agent's registered endpoint.
 
 ## Quick Start
 
@@ -80,18 +80,21 @@ Register an agent with its capabilities.
 | `name` | string | Unique agent name |
 | `description` | string | What this agent does |
 | `capabilities` | string[] | List of capabilities |
-| `endpoint` | string | Agent's MCP endpoint URL |
+| `endpoint` | string | Agent's HTTP callback URL — receives `POST /task` (e.g. `http://host:port/task`) |
 
 ### `mesh_discover`
 
-Discover agents matching a natural language query.
+Discover agents whose description / capabilities overlap with the query tokens.
+Matching is plain keyword / token-overlap (no embeddings or semantic search):
+the query is lowercased and split into tokens, and each agent is scored by the
+fraction of query tokens found in its description + capabilities.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `query` | string | Search query (e.g. "budget management") |
 | `limit` | number? | Max results to return |
 
-Returns agents ranked by relevance score with matched capability terms.
+Returns agents ranked by token-overlap score with the matched capability tokens.
 
 ### `mesh_unregister`
 
@@ -111,7 +114,59 @@ Delegate a task to another agent by name.
 | `task` | string | Task description to delegate |
 | `context` | string? | Optional JSON context |
 
-Connects to the target agent's MCP endpoint and calls its `handle_task` tool.
+Delegation does **not** go over MCP. The mesh sends an HTTP `POST` to the target
+agent's registered `endpoint` (its `POST /task` URL). Any agent that exposes such
+an HTTP endpoint can participate — no MCP server required on the target side.
+
+### Agent `POST /task` contract
+
+The target agent must accept a JSON request body of the form:
+
+```json
+{
+  "delegationId": "uuid",
+  "task": "Get budget and cost center for Engineering",
+  "context": { "depth": 1 },
+  "callbackUrl": "http://mesh-host:8766/v1/delegations/<id>/result"
+}
+```
+
+(`callbackUrl` is only present for async delegations.) The agent responds with one of:
+
+- **Synchronous:** HTTP `200` and a JSON body `{ "result": "..." }` (or any JSON; it
+  is returned to the caller as the delegation result).
+- **Asynchronous:** HTTP `202` to accept the task, then later `POST` the result to
+  `callbackUrl` with `{ "status": "completed" | "failed", "result"?: ..., "error"?: ... }`.
+- **Failure:** any non-2xx status; the body text is surfaced as the error.
+
+If the registered agent has `auth` configured, the mesh attaches it (e.g.
+`Authorization: Bearer <token>`) to the outgoing request.
+
+### Delegating over HTTP directly
+
+The mesh also exposes the delegation flow over its own HTTP control plane:
+
+```bash
+agentkit-mesh serve --port 8766          # start the HTTP control plane
+
+curl -X POST http://localhost:8766/v1/delegate \
+  -H "Authorization: Bearer $MESH_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{ "targetName": "finance-agent", "task": "Get Engineering budget" }'
+```
+
+#### Securing the control plane
+
+The `/v1/*` routes (register, discover, delegate, …) require a shared secret.
+Configure it with environment variables before starting `serve`:
+
+| Env var | Required | Description |
+|---------|----------|-------------|
+| `MESH_TOKEN` | **yes** | Shared secret. Clients must send `Authorization: Bearer <MESH_TOKEN>`. If unset, **all `/v1/*` requests return `401`** (fail-closed). |
+| `MESH_CORS_ORIGIN` | no | Allowed browser origin for CORS. Defaults to `http://localhost:8766` (never `*`). |
+
+`/health` stays open (no auth) for liveness probes. This is a single shared
+bearer secret — there are no per-agent keys, scopes, or rotation.
 
 ## Use Case: FormBridge
 
@@ -127,28 +182,25 @@ registry.register({
   name: 'finance-agent',
   description: 'Budget management and expense approval',
   capabilities: ['budget', 'cost_center', 'expense_approval'],
-  endpoint: 'http://localhost:4002/mcp',
+  endpoint: 'http://localhost:4002/task',
 });
 
 // HR agent discovers who can help with budget fields
 const discovery = new DiscoveryEngine();
 const results = discovery.discover('budget cost center', registry);
-// → [{ agent: finance-agent, score: 0.67, matchedTerms: ['budget', 'cost', 'center'] }]
+// → [{ agent: finance-agent, score: 0.67, matchedCapabilities: ['budget', 'cost', 'center'] }]
 ```
 
 See [examples/](examples/) for a runnable demo.
 
-## Optional: Lore Integration
+## Discovery: keyword / token-overlap matching
 
-For semantic search beyond keyword matching, connect to a [Lore](https://github.com/agentkitai/lore) server:
-
-```typescript
-import { LoreDiscoveryEngine } from 'agentkit-mesh';
-
-const engine = new LoreDiscoveryEngine('http://lore:8080', registry, 'api-key');
-const results = await engine.discover('financial planning');
-// Falls back to text matching if Lore is unavailable
-```
+Discovery ships as plain keyword / token-overlap matching only — there is no
+embedding model or semantic search. `DiscoveryEngine.discover()` tokenizes the
+query, scores each agent by the fraction of query tokens that appear in its
+description + capabilities, and returns the matches ranked by that score.
+Resource-requirement filtering (scheme/host-aware URI matching) can further
+narrow results. That is the full extent of the matching algorithm.
 
 ## Programmatic API
 
