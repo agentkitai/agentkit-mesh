@@ -12,12 +12,48 @@ function safeInt(val: string | undefined, fallback: number): number {
   return Number.isNaN(n) || n < 0 ? fallback : n;
 }
 
-export function createHttpServer(registry: AgentRegistry, port = 8766) {
+/** Constant-time string compare to avoid leaking the token via timing. */
+function tokensMatch(a: string, b: string): boolean {
+  const ab = Buffer.from(a);
+  const bb = Buffer.from(b);
+  // timingSafeEqual requires equal length; length mismatch is itself a non-match.
+  if (ab.length !== bb.length) return false;
+  return crypto.timingSafeEqual(ab, bb);
+}
+
+export interface HttpServerOptions {
+  /** Shared secret required on /v1/* as `Authorization: Bearer <token>`. Defaults to MESH_TOKEN. */
+  token?: string;
+  /** Allowed CORS origin (exact origin, not `*`). Defaults to MESH_CORS_ORIGIN or http://localhost:8766. */
+  corsOrigin?: string;
+}
+
+export function createHttpServer(registry: AgentRegistry, port = 8766, opts?: HttpServerOptions) {
   const app = new Hono();
   const discovery = new DiscoveryEngine();
   const delegationClient = new DelegationClient();
 
-  app.use('*', cors());
+  const token = opts?.token ?? process.env['MESH_TOKEN'];
+  // Non-wildcard CORS: only the configured origin may call the control plane from a browser.
+  const corsOrigin = opts?.corsOrigin ?? process.env['MESH_CORS_ORIGIN'] ?? 'http://localhost:8766';
+  app.use('*', cors({ origin: corsOrigin }));
+
+  // Shared-secret auth on the control plane. Fail-closed: if no token is
+  // configured server-side, every /v1/* request is rejected (the server is not
+  // usable until an operator sets MESH_TOKEN), so a misconfigured deploy can
+  // never accidentally expose an open control plane.
+  // ponytail: single shared bearer secret, no per-agent keys / rotation / scopes.
+  app.use('/v1/*', async (c, next) => {
+    if (!token) {
+      return c.json({ error: 'Server misconfigured: MESH_TOKEN not set' }, 401);
+    }
+    const header = c.req.header('Authorization') ?? '';
+    const presented = header.startsWith('Bearer ') ? header.slice(7) : '';
+    if (!presented || !tokensMatch(presented, token)) {
+      return c.json({ error: 'Unauthorized' }, 401);
+    }
+    await next();
+  });
 
   app.onError((err, c) => {
     console.error('Unhandled error:', err);

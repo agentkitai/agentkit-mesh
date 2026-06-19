@@ -20,7 +20,7 @@
   },
   "scripts": {
     "test": "vitest run",
-    "build": "tsc"
+    "build": "tsc && tsc -p tsconfig.typecheck.json"
   },
   "keywords": [],
   "author": "",

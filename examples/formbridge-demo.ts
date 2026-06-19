@@ -24,7 +24,7 @@ const hr = registry.register({
   name: 'hr-agent',
   description: 'Human resources agent for employee info, HR data, and department lookups',
   capabilities: ['employee_info', 'hr_data', 'department'],
-  endpoint: 'http://localhost:4001/mcp',
+  endpoint: 'http://localhost:4001/task',
 });
 console.log(`   ✓ ${hr.name} registered (capabilities: ${hr.capabilities.join(', ')})`);
 
@@ -32,7 +32,7 @@ const finance = registry.register({
   name: 'finance-agent',
   description: 'Finance agent for budget management, cost center lookups, and expense approval',
   capabilities: ['budget', 'cost_center', 'expense_approval'],
-  endpoint: 'http://localhost:4002/mcp',
+  endpoint: 'http://localhost:4002/task',
 });
 console.log(`   ✓ ${finance.name} registered (capabilities: ${finance.capabilities.join(', ')})\n`);
 
@@ -42,14 +42,14 @@ const discovery = new DiscoveryEngine();
 const results = discovery.discover('budget cost center for expense form', registry);
 
 for (const r of results) {
-  console.log(`   → ${r.agent.name} (score: ${r.score.toFixed(2)}, matched: ${r.matchedTerms.join(', ')})`);
+  console.log(`   → ${r.agent.name} (score: ${r.score.toFixed(2)}, matched: ${r.matchedCapabilities.join(', ')})`);
 }
 
-// Step 3: Delegation (simulated — real delegation requires running MCP servers)
+// Step 3: Delegation (simulated — real delegation requires a running agent at the endpoint)
 const bestMatch = results[0];
 console.log(`\n3. HR agent would delegate to ${bestMatch.agent.name} at ${bestMatch.agent.endpoint}`);
 console.log('   Task: "Get budget and cost center for Engineering department"');
-console.log('   (In production, this calls mesh_delegate which connects via MCP)');
+console.log('   (In production, this sends an HTTP POST /task to the agent\'s endpoint)');
 
 console.log('\n=== Demo complete ===');
 registry.close();
