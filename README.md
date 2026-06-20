@@ -5,7 +5,7 @@
   </p>
   <p align="center">
     <a href="https://www.npmjs.com/package/agentkit-mesh"><img src="https://img.shields.io/npm/v/agentkit-mesh?label=npm" alt="npm version"></a>
-    <a href="https://opensource.org/licenses/ISC"><img src="https://img.shields.io/badge/license-ISC-blue.svg" alt="License: ISC"></a>
+    <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
     <a href="https://github.com/agentkitai/agentkit-mesh/actions"><img src="https://img.shields.io/github/actions/workflow/status/agentkitai/agentkit-mesh/ci.yml?branch=main" alt="CI"></a>
   </p>
 </p>
@@ -229,4 +229,4 @@ Contributions are welcome! Fork the repo, make your changes, and open a pull req
 
 ## License
 
-[ISC](LICENSE) © [Amit Paz](https://github.com/amitpaz)
+[MIT](LICENSE) © AgentKit AI
