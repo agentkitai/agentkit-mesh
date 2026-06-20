@@ -121,7 +121,6 @@ export function createHttpServer(registry: AgentRegistry, port = 8766, opts?: Ht
     }
 
     const results = discovery.discover(query, registry, limit, requiredResources);
-    console.log(`[DISCOVER] query="${query}" → ${results.length} result(s)${results.length ? ': ' + results.map(r => `${r.agent.name}(${r.score.toFixed(2)})`).join(', ') : ''}`);
     // Strip auth from discovery results
     return c.json(results.map(r => ({
       ...r,
